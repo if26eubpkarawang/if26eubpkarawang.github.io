@@ -24,6 +24,7 @@
     .nav-link:hover, .button:hover, .file-link:hover { background: #e8f2eb; }
     .button.primary { border-color: #236543; background: linear-gradient(135deg, #277451, #1d5e40); color: #fff; }
     .button.primary:hover { background: linear-gradient(135deg, #236a47, #194f36); }
+    .button:disabled { cursor: not-allowed; opacity: .6; }
     .button.danger { border-color: #ecd8d6; background: #fff8f7; color: #9a3832; }
     .button.danger:hover { background: #fff0ee; }
     .button:focus-visible, .nav-link:focus-visible, .file-link:focus-visible, .portal-tab:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(39, 116, 81, .25); outline-offset: 2px; }
@@ -64,6 +65,7 @@
     .view-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
     .view-heading h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
     .view-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .view-heading .member-capacity-count { color: var(--green-dark); font-weight: 750; }
     .member-add-button { position: fixed; right: 24px; bottom: 24px; z-index: 30; min-height: 38px; padding: 7px 12px; border-radius: 999px; box-shadow: 0 8px 22px rgba(28, 93, 64, .24); font-size: 12px; }
     .member-dialog { width: min(520px, calc(100vw - 32px)); max-width: none; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); box-shadow: 0 24px 70px rgba(20, 38, 27, .25); }
     .member-dialog::backdrop { background: rgba(17, 30, 23, .48); backdrop-filter: blur(2px); }
@@ -289,9 +291,10 @@
           <div>
             <h2 id="membersTitle">Daftar anggota kelas</h2>
             <p>Daftar ini hanya dapat dilihat dan dikelola oleh pengurus. Formulir tambah hanya untuk mahasiswa lintas ke kelas E.</p>
+            <p class="member-capacity-count" aria-live="polite">Anggota di kelas: <strong id="classMemberCapacityCount">0/40</strong></p>
           </div>
         </header>
-        <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog">+ Lintas</button>
+        <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog" disabled>+ Lintas</button>
         <dialog class="member-dialog" id="classMemberDialog" aria-labelledby="classMemberDialogTitle" aria-describedby="classMemberDialogDescription">
           <div class="member-dialog-content">
             <header class="member-dialog-header">
@@ -337,6 +340,7 @@
       var assignmentsCache = [];
       var announcementsCache = [];
       var classMembersCache = [];
+      var CLASS_MEMBER_CAPACITY = 40;
       var scheduleCourses = {
         algoritmaPraktik: { name: "Algoritma (Praktik)" },
         algoritmaTeori: { name: "Algoritma (Teori)" },
@@ -370,6 +374,7 @@
         announcementButton: document.getElementById("announcementButton"),
         announcementFeed: document.getElementById("announcementFeed"),
         classMemberAddButton: document.getElementById("classMemberAddButton"),
+        classMemberCapacityCount: document.getElementById("classMemberCapacityCount"),
         classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
@@ -392,6 +397,24 @@
         var element = document.getElementById(id);
         element.textContent = message;
         element.className = "status" + (isError ? " error" : "");
+      }
+
+      function getCurrentClassMemberCount() {
+        return classMembersCache.filter(function (member) {
+          return member.is_active !== false && member.is_cross_out !== true;
+        }).length;
+      }
+
+      function updateClassMemberCapacity() {
+        var currentCount = getCurrentClassMemberCount();
+        var isFull = currentCount >= CLASS_MEMBER_CAPACITY;
+        elements.classMemberCapacityCount.textContent = currentCount + "/" + CLASS_MEMBER_CAPACITY;
+        elements.classMemberAddButton.disabled = isFull;
+        elements.classMemberAddButton.title = isFull ? "Kapasitas kelas penuh (40/40)." : "";
+      }
+
+      function isClassMemberCapacityError(error) {
+        return Boolean(error && error.message && error.message.indexOf("Class capacity reached (40/40)") !== -1);
       }
 
       function isMissingUploaderColumn(error) {
@@ -753,6 +776,7 @@
       }
 
       function renderClassMembers() {
+        updateClassMemberCapacity();
         if (!classMembersCache.length) {
           elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada anggota</h2><p>Mahasiswa lintas yang ditambahkan akan tercatat di sini.</p></div>';
           return;
@@ -801,6 +825,9 @@
           .catch(function (error) {
             console.error("Daftar anggota kelas gagal dimuat.", error);
             classMembersCache = [];
+            elements.classMemberCapacityCount.textContent = "Tidak diketahui";
+            elements.classMemberAddButton.disabled = true;
+            elements.classMemberAddButton.title = "Daftar anggota gagal dimuat.";
             elements.classMemberFeed.innerHTML = "";
             setStatus("classMemberLoadStatus", "Daftar anggota gagal dimuat. Pastikan migrasi Supabase sudah dijalankan.", true);
           });
@@ -867,6 +894,10 @@
         }
         var nextActive = member.is_active === false;
         var action = nextActive ? "Aktifkan kembali" : "Nonaktifkan";
+        if (nextActive && getCurrentClassMemberCount() >= CLASS_MEMBER_CAPACITY) {
+          setStatus("classMemberStatus", "Kapasitas kelas penuh (40/40). Anggota tidak dapat diaktifkan.", true);
+          return;
+        }
         if (!window.confirm(action + " " + member.member_name + "?")) return;
         button.disabled = true;
         setStatus("classMemberStatus", nextActive ? "Mengaktifkan anggota…" : "Menonaktifkan anggota…", false);
@@ -887,7 +918,11 @@
           })
           .catch(function (error) {
             console.error("Status mahasiswa tetap IF26E gagal diubah.", error);
-            setStatus("classMemberStatus", "Status mahasiswa tetap gagal diubah. Periksa koneksi dan akses admin.", true);
+            var capacityReached = isClassMemberCapacityError(error);
+            setStatus("classMemberStatus", capacityReached
+              ? "Kapasitas kelas penuh (40/40). Anggota tidak dapat diaktifkan."
+              : "Status mahasiswa tetap gagal diubah. Periksa koneksi dan akses admin.", true);
+            if (capacityReached) loadClassMembers();
           })
           .then(function () {
             button.disabled = false;
@@ -912,6 +947,10 @@
           return;
         }
         var nextCrossOut = member.is_cross_out !== true;
+        if (!nextCrossOut && getCurrentClassMemberCount() >= CLASS_MEMBER_CAPACITY) {
+          setStatus("classMemberStatus", "Kapasitas kelas penuh (40/40). Tanda lintas keluar tidak dapat dibatalkan.", true);
+          return;
+        }
         var action = nextCrossOut ? "Tandai lintas keluar untuk " : "Batalkan tanda lintas keluar untuk ";
         if (!window.confirm(action + member.member_name + "?")) return;
         button.disabled = true;
@@ -933,7 +972,11 @@
           })
           .catch(function (error) {
             console.error("Status lintas keluar mahasiswa gagal diubah.", error);
-            setStatus("classMemberStatus", "Status lintas keluar gagal diubah. Periksa migrasi Supabase dan akses admin.", true);
+            var capacityReached = isClassMemberCapacityError(error);
+            setStatus("classMemberStatus", capacityReached
+              ? "Kapasitas kelas penuh (40/40). Tanda lintas keluar tidak dapat dibatalkan."
+              : "Status lintas keluar gagal diubah. Periksa migrasi Supabase dan akses admin.", true);
+            if (capacityReached) loadClassMembers();
           })
           .then(function () {
             button.disabled = false;
@@ -1149,6 +1192,10 @@
           setStatus("classMemberFormStatus", "Masukkan nama mahasiswa dan asal kelas.", true);
           return;
         }
+        if (getCurrentClassMemberCount() >= CLASS_MEMBER_CAPACITY) {
+          setStatus("classMemberFormStatus", "Kapasitas kelas penuh (40/40). Mahasiswa lintas tidak dapat ditambahkan.", true);
+          return;
+        }
         elements.classMemberButton.disabled = true;
         setStatus("classMemberFormStatus", "Menambahkan mahasiswa lintas…", false);
         supabaseClient.from("if26e_class_members")
@@ -1163,7 +1210,11 @@
           })
           .catch(function (error) {
             console.error("Mahasiswa lintas gagal ditambahkan ke kelas E.", error);
-            setStatus("classMemberFormStatus", "Mahasiswa lintas gagal ditambahkan. Periksa nama, asal kelas, koneksi, dan akses admin.", true);
+            var capacityReached = isClassMemberCapacityError(error);
+            setStatus("classMemberFormStatus", capacityReached
+              ? "Kapasitas kelas penuh (40/40). Mahasiswa lintas tidak dapat ditambahkan."
+              : "Mahasiswa lintas gagal ditambahkan. Periksa nama, asal kelas, koneksi, dan akses admin.", true);
+            if (capacityReached) loadClassMembers();
           })
           .then(function () {
             elements.classMemberButton.disabled = false;
