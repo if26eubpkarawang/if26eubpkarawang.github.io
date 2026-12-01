@@ -303,6 +303,9 @@
               <label class="field full">Nama mahasiswa
                 <input id="classMemberName" type="text" maxlength="120" autocomplete="off" autofocus required>
               </label>
+              <label class="field full">Asal kelas
+                <input id="classMemberSourceClass" type="text" placeholder="Contoh: IF26A" autocomplete="off" required>
+              </label>
               <div class="field full">
                 <p class="status" id="classMemberFormStatus" role="status" aria-live="polite"></p>
                 <div class="member-dialog-actions">
@@ -368,6 +371,7 @@
         classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
+        classMemberSourceClass: document.getElementById("classMemberSourceClass"),
         classMemberButton: document.getElementById("classMemberButton"),
         classMemberFormStatus: document.getElementById("classMemberFormStatus"),
         classMemberFeed: document.getElementById("classMemberFeed"),
@@ -760,6 +764,9 @@
           var nimMarkup = member.is_cross_enrolled
             ? ""
             : '<p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") + '</p>';
+          var sourceClassMarkup = member.is_cross_enrolled
+            ? '<p>Asal kelas: ' + escapeHTML(member.source_class || "Belum diisi") + '</p>'
+            : "";
           var actionButton = member.is_cross_enrolled
             ? '<button class="button danger" type="button" data-delete-member="' + escapeHTML(member.id) + '">Hapus</button>'
             : '<button class="button" type="button" data-toggle-member-active="' + escapeHTML(member.id) + '">' +
@@ -767,7 +774,7 @@
           return '<article class="announcement member-row' + (isActive ? "" : " member-row-inactive") +
             '"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
             '</strong>' + crossBadge + inactiveBadge +
-            '</div>' + nimMarkup + '<div class="actions">' + actionButton + '</div></article>';
+            '</div>' + nimMarkup + sourceClassMarkup + '<div class="actions">' + actionButton + '</div></article>';
         }).join("");
       }
 
@@ -775,7 +782,7 @@
         if (!supabaseClient || !isAdmin) return;
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
-          .select("id, member_name, member_nim, is_cross_enrolled, is_active, created_at")
+          .select("id, member_name, member_nim, source_class, is_cross_enrolled, is_active, created_at")
           .order("is_cross_enrolled", { ascending: false })
           .order("member_name", { ascending: true })
           .then(function (result) {
@@ -1082,14 +1089,15 @@
           return;
         }
         var memberName = elements.classMemberName.value.trim();
-        if (!memberName) {
-          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa.", true);
+        var sourceClass = elements.classMemberSourceClass.value.trim();
+        if (!memberName || !sourceClass) {
+          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa dan asal kelas.", true);
           return;
         }
         elements.classMemberButton.disabled = true;
         setStatus("classMemberFormStatus", "Menambahkan mahasiswa lintas…", false);
         supabaseClient.from("if26e_class_members")
-          .insert({ member_name: memberName, is_cross_enrolled: true })
+          .insert({ member_name: memberName, source_class: sourceClass, is_cross_enrolled: true })
           .then(function (result) {
             if (result.error) throw result.error;
             elements.classMemberForm.reset();
@@ -1100,7 +1108,7 @@
           })
           .catch(function (error) {
             console.error("Mahasiswa lintas gagal ditambahkan ke kelas E.", error);
-            setStatus("classMemberFormStatus", "Mahasiswa lintas gagal ditambahkan. Periksa koneksi dan akses admin.", true);
+            setStatus("classMemberFormStatus", "Mahasiswa lintas gagal ditambahkan. Periksa nama, asal kelas, koneksi, dan akses admin.", true);
           })
           .then(function () {
             elements.classMemberButton.disabled = false;
