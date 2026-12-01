@@ -78,9 +78,11 @@
     .member-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; }
     .member-row-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .member-cross-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #e8f2eb; color: var(--green-dark); font-size: 11px; font-weight: 750; }
+    .member-cross-out-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #fff0e6; color: #8a4b20; font-size: 11px; font-weight: 750; }
     .member-inactive-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; }
     .member-inactive-badge { background: #f3eee1; color: #765715; }
     .member-row-inactive { opacity: .78; }
+    .member-row-actions { justify-content: flex-start; }
     .announcement-list-heading { margin-top: 24px; }
     .additional-upload { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
     .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
@@ -760,6 +762,9 @@
           var crossBadge = member.is_cross_enrolled
             ? '<span class="member-cross-badge">Lintas ke IF26E</span>'
             : "";
+          var crossOutBadge = member.is_cross_out
+            ? '<span class="member-cross-out-badge">Lintas keluar</span>'
+            : "";
           var inactiveBadge = isActive ? "" : '<span class="member-inactive-badge">Nonaktif</span>';
           var nimMarkup = member.is_cross_enrolled
             ? ""
@@ -767,14 +772,16 @@
           var sourceClassMarkup = member.is_cross_enrolled
             ? '<p>Asal kelas: ' + escapeHTML(member.source_class || "Belum diisi") + '</p>'
             : "";
-          var actionButton = member.is_cross_enrolled
+          var actionButtons = member.is_cross_enrolled
             ? '<button class="button danger" type="button" data-delete-member="' + escapeHTML(member.id) + '">Hapus</button>'
             : '<button class="button" type="button" data-toggle-member-active="' + escapeHTML(member.id) + '">' +
-              (isActive ? "Nonaktifkan" : "Aktifkan") + '</button>';
+              (isActive ? "Nonaktifkan" : "Aktifkan") + '</button>' +
+              '<button class="button" type="button" data-toggle-member-cross-out="' + escapeHTML(member.id) + '">' +
+              (member.is_cross_out ? "Batalkan lintas keluar" : "Lintas keluar") + '</button>';
           return '<article class="announcement member-row' + (isActive ? "" : " member-row-inactive") +
             '"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
-            '</strong>' + crossBadge + inactiveBadge +
-            '</div>' + nimMarkup + sourceClassMarkup + '<div class="actions">' + actionButton + '</div></article>';
+            '</strong>' + crossBadge + crossOutBadge + inactiveBadge +
+            '</div>' + nimMarkup + sourceClassMarkup + '<div class="actions member-row-actions">' + actionButtons + '</div></article>';
         }).join("");
       }
 
@@ -782,7 +789,7 @@
         if (!supabaseClient || !isAdmin) return;
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
-          .select("id, member_name, member_nim, source_class, is_cross_enrolled, is_active, created_at")
+          .select("id, member_name, member_nim, source_class, is_cross_enrolled, is_active, is_cross_out, created_at")
           .order("is_cross_enrolled", { ascending: false })
           .order("member_name", { ascending: true })
           .then(function (result) {
@@ -881,6 +888,52 @@
           .catch(function (error) {
             console.error("Status mahasiswa tetap IF26E gagal diubah.", error);
             setStatus("classMemberStatus", "Status mahasiswa tetap gagal diubah. Periksa koneksi dan akses admin.", true);
+          })
+          .then(function () {
+            button.disabled = false;
+          });
+      }
+
+      function toggleClassMemberCrossOut(button) {
+        if (!supabaseClient || !isAdmin) {
+          setStatus("classMemberStatus", "Login sebagai pengurus untuk mengubah status anggota.", true);
+          return;
+        }
+        var memberId = button.getAttribute("data-toggle-member-cross-out");
+        var member = classMembersCache.find(function (item) {
+          return item.id === memberId;
+        });
+        if (!memberId || !member) {
+          setStatus("classMemberStatus", "Data anggota tidak ditemukan. Muat ulang daftar lalu coba lagi.", true);
+          return;
+        }
+        if (member.is_cross_enrolled) {
+          setStatus("classMemberStatus", "Status lintas keluar hanya tersedia untuk mahasiswa tetap IF26E.", true);
+          return;
+        }
+        var nextCrossOut = member.is_cross_out !== true;
+        var action = nextCrossOut ? "Tandai lintas keluar untuk " : "Batalkan tanda lintas keluar untuk ";
+        if (!window.confirm(action + member.member_name + "?")) return;
+        button.disabled = true;
+        setStatus("classMemberStatus", nextCrossOut ? "Menandai mahasiswa lintas keluar…" : "Membatalkan tanda lintas keluar…", false);
+        supabaseClient.from("if26e_class_members")
+          .update({ is_cross_out: nextCrossOut })
+          .eq("id", memberId)
+          .eq("is_cross_enrolled", false)
+          .select("id, is_cross_out")
+          .then(function (result) {
+            if (result.error) throw result.error;
+            if (!result.data || result.data.length !== 1) {
+              throw new Error("Status lintas keluar anggota tidak berubah.");
+            }
+            setStatus("classMemberStatus", nextCrossOut
+              ? "Mahasiswa tetap IF26E berhasil ditandai lintas keluar."
+              : "Tanda lintas keluar berhasil dibatalkan.", false);
+            loadClassMembers();
+          })
+          .catch(function (error) {
+            console.error("Status lintas keluar mahasiswa gagal diubah.", error);
+            setStatus("classMemberStatus", "Status lintas keluar gagal diubah. Periksa migrasi Supabase dan akses admin.", true);
           })
           .then(function () {
             button.disabled = false;
@@ -1066,8 +1119,10 @@
       elements.classMemberFeed.addEventListener("click", function (event) {
         var deleteButton = event.target.closest("[data-delete-member]");
         var toggleButton = event.target.closest("[data-toggle-member-active]");
+        var toggleCrossOutButton = event.target.closest("[data-toggle-member-cross-out]");
         if (deleteButton) deleteClassMember(deleteButton);
         else if (toggleButton) toggleClassMemberActive(toggleButton);
+        else if (toggleCrossOutButton) toggleClassMemberCrossOut(toggleCrossOutButton);
       });
 
       elements.classMemberAddButton.addEventListener("click", function () {
