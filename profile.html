@@ -462,10 +462,12 @@
         }
         elements.saveProfileButton.disabled = true;
         setStatus(elements.saveStatus, "Menyimpan biodata…", "");
+        var authProfileUpdated = false;
         supabaseClient.auth.updateUser({ data: { full_name: displayName, bio: bio } })
           .then(function (result) {
             if (result.error) throw result.error;
             if (!result.data || !result.data.user) throw new Error("Respons profil tidak tersedia.");
+            authProfileUpdated = true;
             return supabaseClient.from("if26e_admin_profiles")
               .upsert({
                 user_id: result.data.user.id,
@@ -485,7 +487,15 @@
           })
           .catch(function (error) {
             console.error("Biodata admin gagal disimpan.", error);
-            setStatus(elements.saveStatus, "Biodata gagal disimpan. Periksa koneksi lalu coba lagi.", "error");
+            setStatus(
+              elements.saveStatus,
+              authProfileUpdated
+                ? error && error.code === "42501"
+                  ? "Profil akun tersimpan, tetapi izin profil publik belum benar. Jalankan SQL 20261201000000_admin_public_profiles_upsert.sql di Supabase."
+                  : "Profil akun tersimpan, tetapi biodata publik gagal disimpan. Periksa koneksi lalu coba lagi."
+                : "Profil gagal disimpan. Periksa koneksi atau sesi login, lalu coba lagi.",
+              "error"
+            );
           })
           .then(function () {
             elements.saveProfileButton.disabled = false;
