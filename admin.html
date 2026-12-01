@@ -286,7 +286,7 @@
         <header class="view-heading">
           <div>
             <h2 id="membersTitle">Daftar anggota kelas</h2>
-            <p>Daftar nama dan NIM ini hanya dapat dilihat dan dikelola oleh pengurus. Formulir tambah hanya untuk mahasiswa lintas ke kelas E.</p>
+            <p>Daftar ini hanya dapat dilihat dan dikelola oleh pengurus. Formulir tambah hanya untuk mahasiswa lintas ke kelas E.</p>
           </div>
         </header>
         <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog">+ Lintas</button>
@@ -302,9 +302,6 @@
             <form class="form-grid" id="classMemberForm">
               <label class="field full">Nama mahasiswa
                 <input id="classMemberName" type="text" maxlength="120" autocomplete="off" autofocus required>
-              </label>
-              <label class="field full">NIM
-                <input id="classMemberNim" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" spellcheck="false" required>
               </label>
               <div class="field full">
                 <p class="status" id="classMemberFormStatus" role="status" aria-live="polite"></p>
@@ -371,7 +368,6 @@
         classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
-        classMemberNim: document.getElementById("classMemberNim"),
         classMemberButton: document.getElementById("classMemberButton"),
         classMemberFormStatus: document.getElementById("classMemberFormStatus"),
         classMemberFeed: document.getElementById("classMemberFeed"),
@@ -768,8 +764,7 @@
           return '<article class="announcement member-row' + (isActive ? "" : " member-row-inactive") +
             '"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
             '</strong>' + crossBadge + inactiveBadge +
-            '</div><p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") +
-            '</p><div class="actions">' + actionButton + '</div></article>';
+            '</div><div class="actions">' + actionButton + '</div></article>';
         }).join("");
       }
 
@@ -777,7 +772,7 @@
         if (!supabaseClient || !isAdmin) return;
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
-          .select("id, member_name, member_nim, is_cross_enrolled, is_active, created_at")
+          .select("id, member_name, is_cross_enrolled, is_active, created_at")
           .order("is_cross_enrolled", { ascending: false })
           .order("member_name", { ascending: true })
           .then(function (result) {
@@ -1084,15 +1079,14 @@
           return;
         }
         var memberName = elements.classMemberName.value.trim();
-        var memberNim = elements.classMemberNim.value.trim();
-        if (!memberName || !/^[0-9]+$/.test(memberNim)) {
-          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa dan NIM yang hanya berisi angka.", true);
+        if (!memberName) {
+          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa.", true);
           return;
         }
         elements.classMemberButton.disabled = true;
         setStatus("classMemberFormStatus", "Menambahkan mahasiswa lintas…", false);
         supabaseClient.from("if26e_class_members")
-          .insert({ member_name: memberName, member_nim: memberNim, is_cross_enrolled: true })
+          .insert({ member_name: memberName, is_cross_enrolled: true })
           .then(function (result) {
             if (result.error) throw result.error;
             elements.classMemberForm.reset();
@@ -1103,7 +1097,7 @@
           })
           .catch(function (error) {
             console.error("Mahasiswa lintas gagal ditambahkan ke kelas E.", error);
-            setStatus("classMemberFormStatus", "Mahasiswa lintas gagal ditambahkan. Pastikan NIM belum terdaftar dan migrasi Supabase sudah dijalankan.", true);
+            setStatus("classMemberFormStatus", "Mahasiswa lintas gagal ditambahkan. Periksa koneksi dan akses admin.", true);
           })
           .then(function () {
             elements.classMemberButton.disabled = false;
