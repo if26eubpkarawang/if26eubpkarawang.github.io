@@ -56,7 +56,7 @@
     .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
     .account-chip strong, .account-chip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .account-chip small { color: #e4f0e7; font-size: 11px; }
-    .portal-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; padding: 8px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.88); box-shadow: 0 8px 22px rgba(34, 57, 43, .05); }
+    .portal-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; padding: 8px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.88); box-shadow: 0 8px 22px rgba(34, 57, 43, .05); }
     .portal-tab { min-height: 44px; padding: 9px 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #637168; font-size: 13px; font-weight: 750; }
     .portal-tab:hover { background: #f2f7f2; color: var(--green-dark); }
     .portal-tab[aria-current="page"] { border-color: #cfe0d1; background: linear-gradient(135deg, #e8f2eb, #f5faf6); color: var(--green-dark); box-shadow: 0 3px 8px rgba(39, 116, 81, .08); }
@@ -168,6 +168,7 @@
         <button class="portal-tab" type="button" data-admin-view="overview" aria-current="page">Ringkasan</button>
         <button class="portal-tab" type="button" data-admin-view="upload">Upload Tugas &amp; Pengumuman</button>
         <button class="portal-tab" type="button" data-admin-view="tasks">Kelola tugas</button>
+        <button class="portal-tab" type="button" data-admin-view="members">Daftar anggota</button>
       </nav>
 
       <section class="admin-view card view-card" id="overviewView" aria-labelledby="overviewTitle">
@@ -185,6 +186,7 @@
         <div class="quick-actions">
           <button class="button primary" type="button" data-open-admin-view="upload">+ Upload tugas / pengumuman</button>
           <button class="button" type="button" data-open-admin-view="tasks">Lihat dan kelola tugas</button>
+          <button class="button" type="button" data-open-admin-view="members">Kelola daftar anggota</button>
         </div>
         <p class="status" id="dashboardLoadStatus" role="status" aria-live="polite"></p>
       </section>
@@ -261,6 +263,26 @@
         </div>
       </section>
 
+      <section class="admin-view card view-card" id="membersView" hidden aria-labelledby="membersTitle">
+        <header class="view-heading">
+          <div>
+            <h2 id="membersTitle">Daftar anggota kelas</h2>
+            <p>Daftar ini hanya dapat dilihat dan dikelola oleh pengurus; nama tidak ditampilkan di situs publik.</p>
+          </div>
+        </header>
+        <form class="form-grid" id="classMemberForm">
+          <label class="field full">Nama anggota
+            <input id="classMemberName" type="text" maxlength="120" autocomplete="off" required>
+          </label>
+          <div class="field full">
+            <button class="button primary" id="classMemberButton" type="submit">Tambah nama</button>
+            <p class="status" id="classMemberStatus" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+        <p class="status" id="classMemberLoadStatus" role="status" aria-live="polite"></p>
+        <div class="announcements" id="classMemberFeed" aria-live="polite"></div>
+      </section>
+
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -274,6 +296,7 @@
       var currentUser = null;
       var assignmentsCache = [];
       var announcementsCache = [];
+      var classMembersCache = [];
       var scheduleCourses = {
         algoritmaPraktik: { name: "Algoritma (Praktik)" },
         algoritmaTeori: { name: "Algoritma (Teori)" },
@@ -306,6 +329,10 @@
         announcementForm: document.getElementById("announcementForm"),
         announcementButton: document.getElementById("announcementButton"),
         announcementFeed: document.getElementById("announcementFeed"),
+        classMemberForm: document.getElementById("classMemberForm"),
+        classMemberName: document.getElementById("classMemberName"),
+        classMemberButton: document.getElementById("classMemberButton"),
+        classMemberFeed: document.getElementById("classMemberFeed"),
         course: document.getElementById("course"),
         assignmentFeed: document.getElementById("assignmentFeed"),
         profileAvatar: document.getElementById("profileAvatar"),
@@ -491,7 +518,8 @@
         var viewIds = {
           overview: "overviewView",
           upload: "uploadView",
-          tasks: "tasksView"
+          tasks: "tasksView",
+          members: "membersView"
         };
         if (!viewIds[viewName] || !isAdmin) return;
         document.querySelectorAll(".admin-view").forEach(function (view) {
@@ -532,13 +560,18 @@
           cleanupExpiredAssignments().then(function () {
             loadAssignments();
             loadAnnouncements();
+            loadClassMembers();
           });
         } else {
           elements.assignmentFeed.innerHTML = "";
           elements.announcementFeed.innerHTML = "";
+          elements.classMemberFeed.innerHTML = "";
+          classMembersCache = [];
           elements.taskCount.textContent = "0";
           elements.courseCount.textContent = "0";
           setLoadStatus("", false);
+          setStatus("classMemberStatus", "", false);
+          setStatus("classMemberLoadStatus", "", false);
         }
       }
 
@@ -672,6 +705,75 @@
             console.error("Kesalahan saat memuat pengumuman.", error);
             setStatus("announcementLoadStatus", "Terjadi kesalahan saat memuat pengumuman. Coba muat ulang halaman.", true);
             elements.announcementFeed.innerHTML = "";
+          });
+      }
+
+      function renderClassMembers() {
+        if (!classMembersCache.length) {
+          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada nama anggota</h2><p>Tambahkan nama anggota melalui formulir di atas.</p></div>';
+          return;
+        }
+        elements.classMemberFeed.innerHTML = classMembersCache.map(function (member) {
+          return '<article class="announcement member-row"><strong>' + escapeHTML(member.member_name) +
+            '</strong><div class="actions"><button class="button danger" type="button" data-delete-member="' +
+            escapeHTML(member.id) + '">Hapus</button></div></article>';
+        }).join("");
+      }
+
+      function loadClassMembers() {
+        if (!supabaseClient || !isAdmin) return;
+        setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
+        supabaseClient.from("if26e_class_members")
+          .select("id, member_name, created_at")
+          .order("member_name", { ascending: true })
+          .then(function (result) {
+            if (result.error) throw result.error;
+            classMembersCache = result.data || [];
+            renderClassMembers();
+            setStatus("classMemberLoadStatus", "", false);
+          })
+          .catch(function (error) {
+            console.error("Daftar anggota kelas gagal dimuat.", error);
+            classMembersCache = [];
+            elements.classMemberFeed.innerHTML = "";
+            setStatus("classMemberLoadStatus", "Daftar anggota gagal dimuat. Pastikan migrasi Supabase sudah dijalankan.", true);
+          });
+      }
+
+      function deleteClassMember(button) {
+        if (!supabaseClient || !isAdmin) {
+          setStatus("classMemberStatus", "Login sebagai pengurus untuk menghapus nama anggota.", true);
+          return;
+        }
+        var memberId = button.getAttribute("data-delete-member");
+        var member = classMembersCache.find(function (item) {
+          return item.id === memberId;
+        });
+        if (!memberId || !member) {
+          setStatus("classMemberStatus", "Data anggota tidak ditemukan. Muat ulang daftar lalu coba lagi.", true);
+          return;
+        }
+        if (!window.confirm("Hapus nama " + member.member_name + " dari daftar anggota?")) return;
+        button.disabled = true;
+        setStatus("classMemberStatus", "Menghapus nama anggota…", false);
+        supabaseClient.from("if26e_class_members")
+          .delete()
+          .eq("id", memberId)
+          .select("id")
+          .then(function (result) {
+            if (result.error) throw result.error;
+            if (!result.data || result.data.length !== 1) {
+              throw new Error("Anggota tidak ditemukan atau sudah dihapus.");
+            }
+            setStatus("classMemberStatus", "Nama anggota berhasil dihapus.", false);
+            loadClassMembers();
+          })
+          .catch(function (error) {
+            console.error("Nama anggota kelas gagal dihapus.", error);
+            setStatus("classMemberStatus", "Nama anggota gagal dihapus. Periksa koneksi dan akses admin.", true);
+          })
+          .then(function () {
+            button.disabled = false;
           });
       }
 
@@ -849,6 +951,41 @@
       elements.announcementFeed.addEventListener("click", function (event) {
         var button = event.target.closest("[data-delete-announcement]");
         if (button) deleteAnnouncement(button);
+      });
+
+      elements.classMemberFeed.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-delete-member]");
+        if (button) deleteClassMember(button);
+      });
+
+      elements.classMemberForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!supabaseClient || !isAdmin) {
+          setStatus("classMemberStatus", "Login sebagai pengurus untuk menambahkan nama anggota.", true);
+          return;
+        }
+        var memberName = elements.classMemberName.value.trim();
+        if (!memberName) {
+          setStatus("classMemberStatus", "Masukkan nama anggota terlebih dahulu.", true);
+          return;
+        }
+        elements.classMemberButton.disabled = true;
+        setStatus("classMemberStatus", "Menambahkan nama anggota…", false);
+        supabaseClient.from("if26e_class_members")
+          .insert({ member_name: memberName })
+          .then(function (result) {
+            if (result.error) throw result.error;
+            elements.classMemberForm.reset();
+            setStatus("classMemberStatus", "Nama anggota berhasil ditambahkan.", false);
+            loadClassMembers();
+          })
+          .catch(function (error) {
+            console.error("Nama anggota kelas gagal ditambahkan.", error);
+            setStatus("classMemberStatus", "Nama anggota gagal ditambahkan. Pastikan migrasi Supabase sudah dijalankan.", true);
+          })
+          .then(function () {
+            elements.classMemberButton.disabled = false;
+          });
       });
 
       elements.announcementForm.addEventListener("submit", function (event) {
