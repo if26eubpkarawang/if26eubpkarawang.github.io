@@ -64,6 +64,18 @@
     .view-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
     .view-heading h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
     .view-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .member-add-button { position: fixed; right: 24px; bottom: 24px; z-index: 30; min-height: 38px; padding: 7px 12px; border-radius: 999px; box-shadow: 0 8px 22px rgba(28, 93, 64, .24); font-size: 12px; }
+    .member-dialog { width: min(520px, calc(100vw - 32px)); max-width: none; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); box-shadow: 0 24px 70px rgba(20, 38, 27, .25); }
+    .member-dialog::backdrop { background: rgba(17, 30, 23, .48); backdrop-filter: blur(2px); }
+    .member-dialog-content { padding: 24px; }
+    .member-dialog .form-grid { grid-template-columns: 1fr; }
+    .member-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .member-dialog-header h2 { margin: 0; font-size: 20px; letter-spacing: -.03em; }
+    .member-dialog-header p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .member-dialog-close { width: 36px; min-height: 36px; padding: 0; flex: 0 0 auto; font-size: 20px; }
+    #classMemberFormStatus { min-height: 0; margin: 0; }
+    #classMemberFormStatus:empty { display: none; }
+    .member-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; }
     .announcement-list-heading { margin-top: 24px; }
     .additional-upload { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
     .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
@@ -101,6 +113,8 @@
       .portal-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .view-card { padding: 18px; }
       .form-wrap { margin: 17px 14px 20px; padding: 14px; }
+      .member-add-button { right: 16px; bottom: 16px; }
+      .member-dialog-content { padding: 20px; }
       .form-grid, .assignments { grid-template-columns: 1fr; }
       .field.full { grid-column: auto; }
       .toolbar { align-items: flex-start; flex-direction: column; }
@@ -270,18 +284,34 @@
             <p>Daftar nama dan NIM ini hanya dapat dilihat dan dikelola oleh pengurus; data tidak ditampilkan di situs publik.</p>
           </div>
         </header>
-        <form class="form-grid" id="classMemberForm">
-          <label class="field full">Nama anggota
-            <input id="classMemberName" type="text" maxlength="120" autocomplete="off" required>
-          </label>
-          <label class="field full">NIM (14 digit)
-            <input id="classMemberNim" type="text" inputmode="numeric" pattern="[0-9]{14}" maxlength="14" autocomplete="off" spellcheck="false" required>
-          </label>
-          <div class="field full">
-            <button class="button primary" id="classMemberButton" type="submit">Tambah anggota</button>
-            <p class="status" id="classMemberStatus" role="status" aria-live="polite"></p>
+        <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-haspopup="dialog" aria-controls="classMemberDialog">+ Anggota</button>
+        <dialog class="member-dialog" id="classMemberDialog" aria-labelledby="classMemberDialogTitle" aria-describedby="classMemberDialogDescription">
+          <div class="member-dialog-content">
+            <header class="member-dialog-header">
+              <div>
+                <h2 id="classMemberDialogTitle">Tambah anggota kelas</h2>
+                <p id="classMemberDialogDescription">Masukkan nama dan NIM yang terdiri dari 14 digit.</p>
+              </div>
+              <button class="button member-dialog-close" type="button" data-close-member-dialog aria-label="Tutup">×</button>
+            </header>
+            <form class="form-grid" id="classMemberForm">
+              <label class="field full">Nama anggota
+                <input id="classMemberName" type="text" maxlength="120" autocomplete="off" autofocus required>
+              </label>
+              <label class="field full">NIM (14 digit)
+                <input id="classMemberNim" type="text" inputmode="numeric" pattern="[0-9]{14}" maxlength="14" autocomplete="off" spellcheck="false" required>
+              </label>
+              <div class="field full">
+                <p class="status" id="classMemberFormStatus" role="status" aria-live="polite"></p>
+                <div class="member-dialog-actions">
+                  <button class="button" type="button" data-close-member-dialog>Batal</button>
+                  <button class="button primary" id="classMemberButton" type="submit">Tambah anggota</button>
+                </div>
+              </div>
+            </form>
           </div>
-        </form>
+        </dialog>
+        <p class="status" id="classMemberStatus" role="status" aria-live="polite"></p>
         <p class="status" id="classMemberLoadStatus" role="status" aria-live="polite"></p>
         <div class="announcements" id="classMemberFeed" aria-live="polite"></div>
       </section>
@@ -332,10 +362,13 @@
         announcementForm: document.getElementById("announcementForm"),
         announcementButton: document.getElementById("announcementButton"),
         announcementFeed: document.getElementById("announcementFeed"),
+        classMemberAddButton: document.getElementById("classMemberAddButton"),
+        classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
         classMemberNim: document.getElementById("classMemberNim"),
         classMemberButton: document.getElementById("classMemberButton"),
+        classMemberFormStatus: document.getElementById("classMemberFormStatus"),
         classMemberFeed: document.getElementById("classMemberFeed"),
         course: document.getElementById("course"),
         assignmentFeed: document.getElementById("assignmentFeed"),
@@ -714,7 +747,7 @@
 
       function renderClassMembers() {
         if (!classMembersCache.length) {
-          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada anggota</h2><p>Tambahkan nama dan NIM melalui formulir di atas.</p></div>';
+          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada anggota</h2><p>Gunakan tombol Tambah anggota untuk mengisi daftar.</p></div>';
           return;
         }
         elements.classMemberFeed.innerHTML = classMembersCache.map(function (member) {
@@ -963,31 +996,45 @@
         if (button) deleteClassMember(button);
       });
 
+      elements.classMemberAddButton.addEventListener("click", function () {
+        setStatus("classMemberFormStatus", "", false);
+        setStatus("classMemberStatus", "", false);
+        elements.classMemberDialog.showModal();
+      });
+
+      elements.classMemberDialog.addEventListener("click", function (event) {
+        if (event.target.closest("[data-close-member-dialog]")) {
+          elements.classMemberDialog.close();
+        }
+      });
+
       elements.classMemberForm.addEventListener("submit", function (event) {
         event.preventDefault();
         if (!supabaseClient || !isAdmin) {
-          setStatus("classMemberStatus", "Login sebagai pengurus untuk menambahkan anggota.", true);
+          setStatus("classMemberFormStatus", "Login sebagai pengurus untuk menambahkan anggota.", true);
           return;
         }
         var memberName = elements.classMemberName.value.trim();
         var memberNim = elements.classMemberNim.value.trim();
         if (!memberName || !/^[0-9]{14}$/.test(memberNim)) {
-          setStatus("classMemberStatus", "Masukkan nama dan NIM yang terdiri dari 14 digit.", true);
+          setStatus("classMemberFormStatus", "Masukkan nama dan NIM yang terdiri dari 14 digit.", true);
           return;
         }
         elements.classMemberButton.disabled = true;
-        setStatus("classMemberStatus", "Menambahkan anggota…", false);
+        setStatus("classMemberFormStatus", "Menambahkan anggota…", false);
         supabaseClient.from("if26e_class_members")
           .insert({ member_name: memberName, member_nim: memberNim })
           .then(function (result) {
             if (result.error) throw result.error;
             elements.classMemberForm.reset();
+            elements.classMemberDialog.close();
+            setStatus("classMemberFormStatus", "", false);
             setStatus("classMemberStatus", "Anggota berhasil ditambahkan.", false);
             loadClassMembers();
           })
           .catch(function (error) {
             console.error("Anggota kelas gagal ditambahkan.", error);
-            setStatus("classMemberStatus", "Anggota gagal ditambahkan. Pastikan NIM belum terdaftar dan migrasi Supabase sudah dijalankan.", true);
+            setStatus("classMemberFormStatus", "Anggota gagal ditambahkan. Pastikan NIM belum terdaftar dan migrasi Supabase sudah dijalankan.", true);
           })
           .then(function () {
             elements.classMemberButton.disabled = false;
