@@ -78,6 +78,10 @@
     .member-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; }
     .member-row-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .member-cross-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #e8f2eb; color: var(--green-dark); font-size: 11px; font-weight: 750; }
+    .member-regular-badge, .member-inactive-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; }
+    .member-regular-badge { background: #f1f5f2; color: #526158; }
+    .member-inactive-badge { background: #f3eee1; color: #765715; }
+    .member-row-inactive { opacity: .78; }
     .announcement-list-heading { margin-top: 24px; }
     .additional-upload { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
     .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
@@ -753,11 +757,20 @@
           return;
         }
         elements.classMemberFeed.innerHTML = classMembersCache.map(function (member) {
-          return '<article class="announcement member-row"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
-            '</strong>' + (member.is_cross_enrolled ? '<span class="member-cross-badge">Lintas ke IF26E</span>' : '') +
+          var isActive = member.is_active !== false;
+          var typeBadge = member.is_cross_enrolled
+            ? '<span class="member-cross-badge">Lintas ke IF26E</span>'
+            : '<span class="member-regular-badge">Anggota tetap</span>';
+          var inactiveBadge = isActive ? "" : '<span class="member-inactive-badge">Nonaktif</span>';
+          var actionButton = member.is_cross_enrolled
+            ? '<button class="button danger" type="button" data-delete-member="' + escapeHTML(member.id) + '">Hapus</button>'
+            : '<button class="button" type="button" data-toggle-member-active="' + escapeHTML(member.id) + '">' +
+              (isActive ? "Nonaktifkan" : "Aktifkan") + '</button>';
+          return '<article class="announcement member-row' + (isActive ? "" : " member-row-inactive") +
+            '"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
+            '</strong>' + typeBadge + inactiveBadge +
             '</div><p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") +
-            '</p><div class="actions"><button class="button danger" type="button" data-delete-member="' +
-            escapeHTML(member.id) + '">Hapus</button></div></article>';
+            '</p><div class="actions">' + actionButton + '</div></article>';
         }).join("");
       }
 
@@ -765,7 +778,7 @@
         if (!supabaseClient || !isAdmin) return;
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
-          .select("id, member_name, member_nim, is_cross_enrolled, created_at")
+          .select("id, member_name, member_nim, is_cross_enrolled, is_active, created_at")
           .order("member_name", { ascending: true })
           .then(function (result) {
             if (result.error) throw result.error;
@@ -783,7 +796,7 @@
 
       function deleteClassMember(button) {
         if (!supabaseClient || !isAdmin) {
-          setStatus("classMemberStatus", "Login sebagai pengurus untuk menghapus nama anggota.", true);
+          setStatus("classMemberStatus", "Login sebagai pengurus untuk menghapus mahasiswa lintas.", true);
           return;
         }
         var memberId = button.getAttribute("data-delete-member");
@@ -794,24 +807,75 @@
           setStatus("classMemberStatus", "Data anggota tidak ditemukan. Muat ulang daftar lalu coba lagi.", true);
           return;
         }
-        if (!window.confirm("Hapus nama " + member.member_name + " dari daftar anggota?")) return;
+        if (!member.is_cross_enrolled) {
+          setStatus("classMemberStatus", "Mahasiswa tetap IF26E tidak dapat dihapus. Gunakan tombol Nonaktifkan.", true);
+          return;
+        }
+        if (!window.confirm("Hapus mahasiswa lintas " + member.member_name + " dari daftar IF26E?")) return;
         button.disabled = true;
-        setStatus("classMemberStatus", "Menghapus nama anggota…", false);
+        setStatus("classMemberStatus", "Menghapus mahasiswa lintas…", false);
         supabaseClient.from("if26e_class_members")
           .delete()
           .eq("id", memberId)
+          .eq("is_cross_enrolled", true)
           .select("id")
           .then(function (result) {
             if (result.error) throw result.error;
             if (!result.data || result.data.length !== 1) {
-              throw new Error("Anggota tidak ditemukan atau sudah dihapus.");
+              throw new Error("Mahasiswa lintas tidak ditemukan atau sudah dihapus.");
             }
-            setStatus("classMemberStatus", "Nama anggota berhasil dihapus.", false);
+            setStatus("classMemberStatus", "Mahasiswa lintas berhasil dihapus.", false);
             loadClassMembers();
           })
           .catch(function (error) {
-            console.error("Nama anggota kelas gagal dihapus.", error);
-            setStatus("classMemberStatus", "Nama anggota gagal dihapus. Periksa koneksi dan akses admin.", true);
+            console.error("Mahasiswa lintas gagal dihapus.", error);
+            setStatus("classMemberStatus", "Mahasiswa lintas gagal dihapus. Periksa koneksi dan akses admin.", true);
+          })
+          .then(function () {
+            button.disabled = false;
+          });
+      }
+
+      function toggleClassMemberActive(button) {
+        if (!supabaseClient || !isAdmin) {
+          setStatus("classMemberStatus", "Login sebagai pengurus untuk mengubah status anggota.", true);
+          return;
+        }
+        var memberId = button.getAttribute("data-toggle-member-active");
+        var member = classMembersCache.find(function (item) {
+          return item.id === memberId;
+        });
+        if (!memberId || !member) {
+          setStatus("classMemberStatus", "Data anggota tidak ditemukan. Muat ulang daftar lalu coba lagi.", true);
+          return;
+        }
+        if (member.is_cross_enrolled) {
+          setStatus("classMemberStatus", "Mahasiswa lintas dikelola melalui tombol Hapus.", true);
+          return;
+        }
+        var nextActive = member.is_active === false;
+        var action = nextActive ? "Aktifkan kembali" : "Nonaktifkan";
+        if (!window.confirm(action + " " + member.member_name + "?")) return;
+        button.disabled = true;
+        setStatus("classMemberStatus", nextActive ? "Mengaktifkan anggota…" : "Menonaktifkan anggota…", false);
+        supabaseClient.from("if26e_class_members")
+          .update({ is_active: nextActive })
+          .eq("id", memberId)
+          .eq("is_cross_enrolled", false)
+          .select("id, is_active")
+          .then(function (result) {
+            if (result.error) throw result.error;
+            if (!result.data || result.data.length !== 1) {
+              throw new Error("Status anggota tidak berubah.");
+            }
+            setStatus("classMemberStatus", nextActive
+              ? "Mahasiswa tetap IF26E berhasil diaktifkan."
+              : "Mahasiswa tetap IF26E berhasil dinonaktifkan.", false);
+            loadClassMembers();
+          })
+          .catch(function (error) {
+            console.error("Status mahasiswa tetap IF26E gagal diubah.", error);
+            setStatus("classMemberStatus", "Status mahasiswa tetap gagal diubah. Periksa koneksi dan akses admin.", true);
           })
           .then(function () {
             button.disabled = false;
@@ -995,8 +1059,10 @@
       });
 
       elements.classMemberFeed.addEventListener("click", function (event) {
-        var button = event.target.closest("[data-delete-member]");
-        if (button) deleteClassMember(button);
+        var deleteButton = event.target.closest("[data-delete-member]");
+        var toggleButton = event.target.closest("[data-toggle-member-active]");
+        if (deleteButton) deleteClassMember(deleteButton);
+        else if (toggleButton) toggleClassMemberActive(toggleButton);
       });
 
       elements.classMemberAddButton.addEventListener("click", function () {
