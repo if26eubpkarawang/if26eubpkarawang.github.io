@@ -303,8 +303,8 @@
               <label class="field full">Nama mahasiswa
                 <input id="classMemberName" type="text" maxlength="120" autocomplete="off" autofocus required>
               </label>
-              <label class="field full">NIM (14 digit)
-                <input id="classMemberNim" type="text" inputmode="numeric" pattern="[0-9]{14}" maxlength="14" autocomplete="off" spellcheck="false" required>
+              <label class="field full">NIM
+                <input id="classMemberNim" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" spellcheck="false" required>
               </label>
               <div class="field full">
                 <p class="status" id="classMemberFormStatus" role="status" aria-live="polite"></p>
@@ -1084,8 +1084,8 @@
         }
         var memberName = elements.classMemberName.value.trim();
         var memberNim = elements.classMemberNim.value.trim();
-        if (!memberName || !/^[0-9]{14}$/.test(memberNim)) {
-          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa dan NIM yang terdiri dari 14 digit.", true);
+        if (!memberName || !/^[0-9]+$/.test(memberNim)) {
+          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa dan NIM yang hanya berisi angka.", true);
           return;
         }
         elements.classMemberButton.disabled = true;
