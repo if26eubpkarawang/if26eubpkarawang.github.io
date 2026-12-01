@@ -76,6 +76,8 @@
     #classMemberFormStatus { min-height: 0; margin: 0; }
     #classMemberFormStatus:empty { display: none; }
     .member-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; }
+    .member-row-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .member-cross-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #e8f2eb; color: var(--green-dark); font-size: 11px; font-weight: 750; }
     .announcement-list-heading { margin-top: 24px; }
     .additional-upload { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
     .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
@@ -281,21 +283,21 @@
         <header class="view-heading">
           <div>
             <h2 id="membersTitle">Daftar anggota kelas</h2>
-            <p>Daftar nama dan NIM ini hanya dapat dilihat dan dikelola oleh pengurus; data tidak ditampilkan di situs publik.</p>
+            <p>Daftar nama dan NIM ini hanya dapat dilihat dan dikelola oleh pengurus. Formulir tambah hanya untuk mahasiswa lintas ke kelas E.</p>
           </div>
         </header>
-        <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-haspopup="dialog" aria-controls="classMemberDialog">+ Anggota</button>
+        <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog">+ Lintas</button>
         <dialog class="member-dialog" id="classMemberDialog" aria-labelledby="classMemberDialogTitle" aria-describedby="classMemberDialogDescription">
           <div class="member-dialog-content">
             <header class="member-dialog-header">
               <div>
-                <h2 id="classMemberDialogTitle">Tambah anggota kelas</h2>
-                <p id="classMemberDialogDescription">Masukkan nama dan NIM yang terdiri dari 14 digit.</p>
+                <h2 id="classMemberDialogTitle">Tambah mahasiswa lintas ke kelas E</h2>
+                <p id="classMemberDialogDescription">Isi data mahasiswa dari kelas lain yang mengambil mata kuliah di kelas E.</p>
               </div>
               <button class="button member-dialog-close" type="button" data-close-member-dialog aria-label="Tutup">×</button>
             </header>
             <form class="form-grid" id="classMemberForm">
-              <label class="field full">Nama anggota
+              <label class="field full">Nama mahasiswa
                 <input id="classMemberName" type="text" maxlength="120" autocomplete="off" autofocus required>
               </label>
               <label class="field full">NIM (14 digit)
@@ -305,7 +307,7 @@
                 <p class="status" id="classMemberFormStatus" role="status" aria-live="polite"></p>
                 <div class="member-dialog-actions">
                   <button class="button" type="button" data-close-member-dialog>Batal</button>
-                  <button class="button primary" id="classMemberButton" type="submit">Tambah anggota</button>
+                  <button class="button primary" id="classMemberButton" type="submit">Tambah mahasiswa lintas</button>
                 </div>
               </div>
             </form>
@@ -747,12 +749,13 @@
 
       function renderClassMembers() {
         if (!classMembersCache.length) {
-          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada anggota</h2><p>Gunakan tombol Tambah anggota untuk mengisi daftar.</p></div>';
+          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada anggota</h2><p>Mahasiswa lintas yang ditambahkan akan tercatat di sini.</p></div>';
           return;
         }
         elements.classMemberFeed.innerHTML = classMembersCache.map(function (member) {
-          return '<article class="announcement member-row"><strong>' + escapeHTML(member.member_name) +
-            '</strong><p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") +
+          return '<article class="announcement member-row"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
+            '</strong>' + (member.is_cross_enrolled ? '<span class="member-cross-badge">Lintas ke IF26E</span>' : '') +
+            '</div><p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") +
             '</p><div class="actions"><button class="button danger" type="button" data-delete-member="' +
             escapeHTML(member.id) + '">Hapus</button></div></article>';
         }).join("");
@@ -762,7 +765,7 @@
         if (!supabaseClient || !isAdmin) return;
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
-          .select("id, member_name, member_nim, created_at")
+          .select("id, member_name, member_nim, is_cross_enrolled, created_at")
           .order("member_name", { ascending: true })
           .then(function (result) {
             if (result.error) throw result.error;
@@ -1011,30 +1014,30 @@
       elements.classMemberForm.addEventListener("submit", function (event) {
         event.preventDefault();
         if (!supabaseClient || !isAdmin) {
-          setStatus("classMemberFormStatus", "Login sebagai pengurus untuk menambahkan anggota.", true);
+          setStatus("classMemberFormStatus", "Login sebagai pengurus untuk menambahkan mahasiswa lintas.", true);
           return;
         }
         var memberName = elements.classMemberName.value.trim();
         var memberNim = elements.classMemberNim.value.trim();
         if (!memberName || !/^[0-9]{14}$/.test(memberNim)) {
-          setStatus("classMemberFormStatus", "Masukkan nama dan NIM yang terdiri dari 14 digit.", true);
+          setStatus("classMemberFormStatus", "Masukkan nama mahasiswa dan NIM yang terdiri dari 14 digit.", true);
           return;
         }
         elements.classMemberButton.disabled = true;
-        setStatus("classMemberFormStatus", "Menambahkan anggota…", false);
+        setStatus("classMemberFormStatus", "Menambahkan mahasiswa lintas…", false);
         supabaseClient.from("if26e_class_members")
-          .insert({ member_name: memberName, member_nim: memberNim })
+          .insert({ member_name: memberName, member_nim: memberNim, is_cross_enrolled: true })
           .then(function (result) {
             if (result.error) throw result.error;
             elements.classMemberForm.reset();
             elements.classMemberDialog.close();
             setStatus("classMemberFormStatus", "", false);
-            setStatus("classMemberStatus", "Anggota berhasil ditambahkan.", false);
+            setStatus("classMemberStatus", "Mahasiswa lintas berhasil ditambahkan ke kelas E.", false);
             loadClassMembers();
           })
           .catch(function (error) {
-            console.error("Anggota kelas gagal ditambahkan.", error);
-            setStatus("classMemberFormStatus", "Anggota gagal ditambahkan. Pastikan NIM belum terdaftar dan migrasi Supabase sudah dijalankan.", true);
+            console.error("Mahasiswa lintas gagal ditambahkan ke kelas E.", error);
+            setStatus("classMemberFormStatus", "Mahasiswa lintas gagal ditambahkan. Pastikan NIM belum terdaftar dan migrasi Supabase sudah dijalankan.", true);
           })
           .then(function () {
             elements.classMemberButton.disabled = false;
