@@ -778,6 +778,7 @@
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
           .select("id, member_name, member_nim, is_cross_enrolled, is_active, created_at")
+          .order("is_cross_enrolled", { ascending: false })
           .order("member_name", { ascending: true })
           .then(function (result) {
             if (result.error) throw result.error;
