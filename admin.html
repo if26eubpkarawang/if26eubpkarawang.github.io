@@ -78,8 +78,7 @@
     .member-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; }
     .member-row-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .member-cross-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #e8f2eb; color: var(--green-dark); font-size: 11px; font-weight: 750; }
-    .member-regular-badge, .member-inactive-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; }
-    .member-regular-badge { background: #f1f5f2; color: #526158; }
+    .member-inactive-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 750; }
     .member-inactive-badge { background: #f3eee1; color: #765715; }
     .member-row-inactive { opacity: .78; }
     .announcement-list-heading { margin-top: 24px; }
@@ -758,9 +757,9 @@
         }
         elements.classMemberFeed.innerHTML = classMembersCache.map(function (member) {
           var isActive = member.is_active !== false;
-          var typeBadge = member.is_cross_enrolled
+          var crossBadge = member.is_cross_enrolled
             ? '<span class="member-cross-badge">Lintas ke IF26E</span>'
-            : '<span class="member-regular-badge">Anggota tetap</span>';
+            : "";
           var inactiveBadge = isActive ? "" : '<span class="member-inactive-badge">Nonaktif</span>';
           var actionButton = member.is_cross_enrolled
             ? '<button class="button danger" type="button" data-delete-member="' + escapeHTML(member.id) + '">Hapus</button>'
@@ -768,7 +767,7 @@
               (isActive ? "Nonaktifkan" : "Aktifkan") + '</button>';
           return '<article class="announcement member-row' + (isActive ? "" : " member-row-inactive") +
             '"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
-            '</strong>' + typeBadge + inactiveBadge +
+            '</strong>' + crossBadge + inactiveBadge +
             '</div><p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") +
             '</p><div class="actions">' + actionButton + '</div></article>';
         }).join("");
