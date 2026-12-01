@@ -757,6 +757,9 @@
             ? '<span class="member-cross-badge">Lintas ke IF26E</span>'
             : "";
           var inactiveBadge = isActive ? "" : '<span class="member-inactive-badge">Nonaktif</span>';
+          var nimMarkup = member.is_cross_enrolled
+            ? ""
+            : '<p>NIM: ' + escapeHTML(member.member_nim || "Belum diisi") + '</p>';
           var actionButton = member.is_cross_enrolled
             ? '<button class="button danger" type="button" data-delete-member="' + escapeHTML(member.id) + '">Hapus</button>'
             : '<button class="button" type="button" data-toggle-member-active="' + escapeHTML(member.id) + '">' +
@@ -764,7 +767,7 @@
           return '<article class="announcement member-row' + (isActive ? "" : " member-row-inactive") +
             '"><div class="member-row-heading"><strong>' + escapeHTML(member.member_name) +
             '</strong>' + crossBadge + inactiveBadge +
-            '</div><div class="actions">' + actionButton + '</div></article>';
+            '</div>' + nimMarkup + '<div class="actions">' + actionButton + '</div></article>';
         }).join("");
       }
 
@@ -772,7 +775,7 @@
         if (!supabaseClient || !isAdmin) return;
         setStatus("classMemberLoadStatus", "Memuat daftar anggota…", false);
         supabaseClient.from("if26e_class_members")
-          .select("id, member_name, is_cross_enrolled, is_active, created_at")
+          .select("id, member_name, member_nim, is_cross_enrolled, is_active, created_at")
           .order("is_cross_enrolled", { ascending: false })
           .order("member_name", { ascending: true })
           .then(function (result) {
