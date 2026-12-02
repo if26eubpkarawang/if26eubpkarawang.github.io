@@ -227,22 +227,6 @@
             <p>Formulir tugas dan pengumuman tersedia di halaman ini.</p>
           </div>
         </header>
-        <section class="upload" aria-label="Pengaturan nama papan">
-          <h2>Nama papan di beranda</h2>
-          <p>Ubah judul papan tugas dan pengumuman yang terlihat oleh semua pengunjung.</p>
-          <form class="form-grid" id="boardSettingsForm">
-            <label class="field">Nama papan tugas
-              <input id="tasksBoardTitle" type="text" maxlength="60" value="TUGAS" required>
-            </label>
-            <label class="field">Nama papan pengumuman
-              <input id="announcementsBoardTitle" type="text" maxlength="60" value="PENGUMUMAN" required>
-            </label>
-            <div class="field full">
-              <button class="button primary" id="boardSettingsButton" type="submit">Simpan nama papan</button>
-              <p class="status" id="boardSettingsStatus" role="status" aria-live="polite"></p>
-            </div>
-          </form>
-        </section>
         <section class="upload" id="uploadPanel" aria-label="Formulir upload tugas">
           <h2>Upload tugas</h2>
           <form class="form-grid" id="uploadForm">
@@ -402,10 +386,6 @@
         logoutButton: document.getElementById("logoutButton"),
         adminPanel: document.getElementById("adminPanel"),
         portalTabs: document.getElementById("portalTabs"),
-        boardSettingsForm: document.getElementById("boardSettingsForm"),
-        boardSettingsButton: document.getElementById("boardSettingsButton"),
-        tasksBoardTitle: document.getElementById("tasksBoardTitle"),
-        announcementsBoardTitle: document.getElementById("announcementsBoardTitle"),
         uploadForm: document.getElementById("uploadForm"),
         uploadButton: document.getElementById("uploadButton"),
         announcementForm: document.getElementById("announcementForm"),
@@ -437,27 +417,6 @@
         var element = document.getElementById(id);
         element.textContent = message;
         element.className = "status" + (isError ? " error" : "");
-      }
-
-      function loadBoardSettings() {
-        if (!supabaseClient || !isAdmin) return Promise.resolve(false);
-        setStatus("boardSettingsStatus", "Memuat nama papan…", false);
-        return supabaseClient.from("if26e_board_settings")
-          .select("board_key, title")
-          .then(function (result) {
-            if (result.error) throw result.error;
-            (result.data || []).forEach(function (board) {
-              if (board.board_key === "tasks") elements.tasksBoardTitle.value = board.title;
-              if (board.board_key === "announcements") elements.announcementsBoardTitle.value = board.title;
-            });
-            setStatus("boardSettingsStatus", "", false);
-            return true;
-          })
-          .catch(function (error) {
-            console.error("Nama papan gagal dimuat.", error);
-            setStatus("boardSettingsStatus", "Nama papan gagal dimuat. Pastikan migrasi Supabase sudah diterapkan.", true);
-            return false;
-          });
       }
 
       function getCurrentClassMemberCount() {
@@ -685,7 +644,6 @@
         if (enabled) {
           populateAccountSummary(currentUser);
           showAdminView("overview");
-          loadBoardSettings();
           cleanupExpiredAssignments().then(function () {
             loadAssignments();
             loadAnnouncements();
@@ -1343,45 +1301,6 @@
           })
           .then(function () {
             elements.announcementButton.disabled = false;
-          });
-      });
-
-      elements.boardSettingsForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-        if (!supabaseClient || !isAdmin) {
-          setStatus("boardSettingsStatus", "Silakan login dengan akun admin terlebih dahulu.", true);
-          return;
-        }
-        var tasksTitle = elements.tasksBoardTitle.value.trim();
-        var announcementsTitle = elements.announcementsBoardTitle.value.trim();
-        if (!tasksTitle || !announcementsTitle) {
-          setStatus("boardSettingsStatus", "Isi kedua nama papan terlebih dahulu.", true);
-          return;
-        }
-        elements.boardSettingsButton.disabled = true;
-        setStatus("boardSettingsStatus", "Menyimpan nama papan…", false);
-        supabaseClient.from("if26e_board_settings")
-          .upsert([
-            { board_key: "tasks", title: tasksTitle },
-            { board_key: "announcements", title: announcementsTitle }
-          ], { onConflict: "board_key" })
-          .select("board_key, title")
-          .then(function (result) {
-            if (result.error) throw result.error;
-            var savedKeys = (result.data || []).map(function (board) {
-              return board.board_key;
-            });
-            if (savedKeys.indexOf("tasks") === -1 || savedKeys.indexOf("announcements") === -1) {
-              throw new Error("Both board titles were not saved.");
-            }
-            setStatus("boardSettingsStatus", "Nama kedua papan berhasil disimpan.", false);
-          })
-          .catch(function (error) {
-            console.error("Nama papan gagal disimpan.", error);
-            setStatus("boardSettingsStatus", "Nama papan gagal disimpan. Periksa migrasi Supabase, koneksi, dan akses admin.", true);
-          })
-          .then(function () {
-            elements.boardSettingsButton.disabled = false;
           });
       });
 
