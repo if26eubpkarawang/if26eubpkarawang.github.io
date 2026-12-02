@@ -296,6 +296,13 @@
             <label class="field member-search-field">Cari nama anggota
               <input id="classMemberSearch" type="search" placeholder="Ketik nama mahasiswa..." autocomplete="off">
             </label>
+            <label class="field member-search-field">Filter status anggota
+              <select id="classMemberFilter">
+                <option value="all">Semua anggota</option>
+                <option value="incoming">Lintas masuk</option>
+                <option value="outgoing">Lintas keluar</option>
+              </select>
+            </label>
           </div>
         </header>
         <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog" disabled>+ Lintas</button>
@@ -380,6 +387,7 @@
         classMemberAddButton: document.getElementById("classMemberAddButton"),
         classMemberCapacityCount: document.getElementById("classMemberCapacityCount"),
         classMemberSearch: document.getElementById("classMemberSearch"),
+        classMemberFilter: document.getElementById("classMemberFilter"),
         classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
@@ -790,11 +798,18 @@
           return;
         }
         var searchQuery = elements.classMemberSearch.value.trim().toLowerCase();
+        var memberFilter = elements.classMemberFilter.value;
         var visibleMembers = classMembersCache.filter(function (member) {
-          return String(member.member_name || "").toLowerCase().indexOf(searchQuery) !== -1;
+          var matchesSearch = String(member.member_name || "").toLowerCase().indexOf(searchQuery) !== -1;
+          var matchesFilter = memberFilter === "incoming"
+            ? member.is_cross_enrolled === true
+            : memberFilter === "outgoing"
+              ? member.is_cross_out === true
+              : true;
+          return matchesSearch && matchesFilter;
         });
         if (!visibleMembers.length) {
-          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Nama tidak ditemukan</h2><p>Coba kata kunci nama yang lain.</p></div>';
+          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Tidak ada anggota yang cocok</h2><p>Ubah pencarian atau filter untuk melihat anggota.</p></div>';
           return;
         }
         elements.classMemberFeed.innerHTML = visibleMembers.map(function (member) {
@@ -1189,6 +1204,7 @@
       });
 
       elements.classMemberSearch.addEventListener("input", renderClassMembers);
+      elements.classMemberFilter.addEventListener("change", renderClassMembers);
 
       elements.classMemberAddButton.addEventListener("click", function () {
         setStatus("classMemberFormStatus", "", false);
