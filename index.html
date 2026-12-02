@@ -997,14 +997,17 @@
               var dueDate = assignment.due_date
                 ? new Date(assignment.due_date + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })
                 : "Tidak ada tenggat";
-              var fileUrl = supabaseClient.storage.from(uploadBucket).getPublicUrl(assignment.file_path).data.publicUrl;
+              var fileMarkup = assignment.file_path && assignment.file_name
+                ? '<a class="assignment-link" href="' +
+                  escapeHTML(supabaseClient.storage.from(uploadBucket).getPublicUrl(assignment.file_path).data.publicUrl) +
+                  '" target="_blank" rel="noopener noreferrer">Unduh ' + escapeHTML(assignment.file_name) + '</a>'
+                : '<span class="assignment-meta">File belum dilampirkan</span>';
               return '<article class="assignment-card"><h3>' + escapeHTML(assignment.title) + '</h3>' +
                 (assignment.description ? '<p>' + escapeHTML(assignment.description) + '</p>' : '') +
                 '<div class="uploader-identity">' + uploaderAvatarMarkup(assignment.uploaded_by, assignment.uploaded_by_name) +
                   '<div class="assignment-meta">' + uploaderNameMarkup(assignment.uploaded_by, assignment.uploaded_by_name) + '</div></div>' +
                 '<div class="assignment-meta">Tenggat: ' + escapeHTML(dueDate) + '</div>' +
-                '<div class="assignment-card-actions"><a class="assignment-link" href="' + escapeHTML(fileUrl) + '" target="_blank" rel="noopener noreferrer">' +
-                  'Unduh ' + escapeHTML(assignment.file_name) + '</a></div></article>';
+                '<div class="assignment-card-actions">' + fileMarkup + '</div></article>';
             }).join("") + '</div></section>';
         }).join("");
         document.getElementById("assignmentFeed").innerHTML = markup ||
