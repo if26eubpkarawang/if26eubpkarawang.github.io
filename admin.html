@@ -66,6 +66,7 @@
     .view-heading h2 { margin: 0; font-size: 21px; letter-spacing: -.03em; }
     .view-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
     .view-heading .member-capacity-count { color: var(--green-dark); font-weight: 750; }
+    .member-search-field { width: min(100%, 380px); margin-top: 12px; }
     .member-add-button { position: fixed; right: 24px; bottom: 24px; z-index: 30; min-height: 38px; padding: 7px 12px; border-radius: 999px; box-shadow: 0 8px 22px rgba(28, 93, 64, .24); font-size: 12px; }
     .member-dialog { width: min(520px, calc(100vw - 32px)); max-width: none; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); box-shadow: 0 24px 70px rgba(20, 38, 27, .25); }
     .member-dialog::backdrop { background: rgba(17, 30, 23, .48); backdrop-filter: blur(2px); }
@@ -292,6 +293,9 @@
             <h2 id="membersTitle">Daftar anggota kelas</h2>
             <p>Daftar ini hanya dapat dilihat dan dikelola oleh pengurus. Formulir tambah hanya untuk mahasiswa lintas ke kelas E.</p>
             <p class="member-capacity-count" aria-live="polite">Anggota di kelas: <strong id="classMemberCapacityCount">0/40</strong></p>
+            <label class="field member-search-field">Cari nama anggota
+              <input id="classMemberSearch" type="search" placeholder="Ketik nama mahasiswa..." autocomplete="off">
+            </label>
           </div>
         </header>
         <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog" disabled>+ Lintas</button>
@@ -375,6 +379,7 @@
         announcementFeed: document.getElementById("announcementFeed"),
         classMemberAddButton: document.getElementById("classMemberAddButton"),
         classMemberCapacityCount: document.getElementById("classMemberCapacityCount"),
+        classMemberSearch: document.getElementById("classMemberSearch"),
         classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
@@ -784,7 +789,15 @@
           elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Belum ada anggota</h2><p>Mahasiswa lintas yang ditambahkan akan tercatat di sini.</p></div>';
           return;
         }
-        elements.classMemberFeed.innerHTML = classMembersCache.map(function (member) {
+        var searchQuery = elements.classMemberSearch.value.trim().toLowerCase();
+        var visibleMembers = classMembersCache.filter(function (member) {
+          return String(member.member_name || "").toLowerCase().indexOf(searchQuery) !== -1;
+        });
+        if (!visibleMembers.length) {
+          elements.classMemberFeed.innerHTML = '<div class="empty"><h2>Nama tidak ditemukan</h2><p>Coba kata kunci nama yang lain.</p></div>';
+          return;
+        }
+        elements.classMemberFeed.innerHTML = visibleMembers.map(function (member) {
           var isActive = member.is_active !== false;
           var crossBadge = member.is_cross_enrolled
             ? '<span class="member-cross-badge">Lintas ke IF26E</span>'
@@ -1174,6 +1187,8 @@
         else if (toggleButton) toggleClassMemberActive(toggleButton);
         else if (toggleCrossOutButton) toggleClassMemberCrossOut(toggleCrossOutButton);
       });
+
+      elements.classMemberSearch.addEventListener("input", renderClassMembers);
 
       elements.classMemberAddButton.addEventListener("click", function () {
         setStatus("classMemberFormStatus", "", false);
