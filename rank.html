@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7f2">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="shortcut icon" type="image/png" href="./favicon.png">
+  <title>Rank Pengurus IF26E</title>
+  <style>
+    :root { color-scheme: light; --ink: #1d3129; --muted: #748078; --green: #277451; --green-dark: #1c5d40; --line: #e7ebe5; --canvas: #f5f7f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--canvas) url("./doodle-bg.svg") repeat; background-size: 300px 260px; color: var(--ink); font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button { font: inherit; cursor: pointer; }
+    [hidden] { display: none !important; }
+    .page { width: min(840px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 56px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 850; letter-spacing: -.03em; text-decoration: none; }
+    .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 13px; background: linear-gradient(145deg, #277451, #1c5d40); color: #fff; box-shadow: 0 7px 16px rgba(34, 93, 64, .2); }
+    .brand .subtitle { display: block; margin: 0; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: 0; }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 13px; border: 1px solid #d7e5da; border-radius: 10px; background: #f5faf6; color: var(--green-dark); font-size: 13px; font-weight: 750; text-decoration: none; }
+    .button:hover { background: #e8f2eb; }
+    .button.danger { border-color: #ecd8d6; background: #fff8f7; color: #9a3832; }
+    .button.danger:hover { background: #fff0ee; }
+    .button:focus-visible { outline: 3px solid rgba(39, 116, 81, .25); outline-offset: 2px; }
+    .card { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 18px 48px rgba(34, 57, 43, .09); }
+    .heading { padding: 27px; border-bottom: 1px solid var(--line); background: linear-gradient(135deg, #fff, #f8fbf7); }
+    .eyebrow { margin: 0 0 7px; color: var(--green); font-size: 11px; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); letter-spacing: -.05em; }
+    .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+    .content { padding: 24px 27px 28px; }
+    .status { min-height: 20px; margin: 0 0 16px; color: #68776d; font-size: 13px; }
+    .status.error { color: #a33b35; }
+    .login-link { color: var(--green-dark); font-weight: 750; }
+    .rank-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .rank-stat { padding: 18px; border: 1px solid #dce8dd; border-radius: 15px; background: linear-gradient(135deg, #fff, #f0f7f1); }
+    .rank-stat span { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .rank-stat strong { display: block; margin-top: 5px; color: var(--green-dark); font-size: 25px; letter-spacing: -.04em; }
+    .rank-label[data-rank="Pemula"] { color: #64748b; }
+    .rank-label[data-rank="Informan"] { color: #2563eb; }
+    .rank-label[data-rank="Kontributor"] { color: #7e22ce; }
+    .rank-label[data-rank="Penggerak"] { color: #0f766e; }
+    .rank-label[data-rank="Andalan"] { animation: andalan-rank-color-cycle 6s linear infinite; }
+    .rank-label[data-rank="Terpercaya"] { color: #a21caf; text-shadow: 0 0 2px currentColor, 0 0 7px currentColor; animation: trusted-neon-cycle 5s ease-in-out infinite; }
+    @keyframes andalan-rank-color-cycle {
+      0%, 100% { color: #b45309; }
+      20% { color: #be123c; }
+      40% { color: #7e22ce; }
+      60% { color: #1d4ed8; }
+      80% { color: #15803d; }
+    }
+    @keyframes trusted-neon-cycle {
+      0%, 100% { color: #a21caf; }
+      20% { color: #1d4ed8; }
+      40% { color: #047857; }
+      60% { color: #b45309; }
+      80% { color: #be123c; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rank-label[data-rank="Andalan"] { animation: none; color: #b45309; }
+      .rank-label[data-rank="Terpercaya"] { animation: none; color: #a21caf; }
+    }
+    .rank-list-section { margin-top: 16px; }
+    .rank-list-toggle { width: 100%; }
+    .rank-list { margin: 10px 0 0; padding: 0; overflow: hidden; border: 1px solid #dce8dd; border-radius: 12px; background: #fff; list-style: none; }
+    .rank-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; }
+    .rank-list li + li { border-top: 1px solid #edf1ec; }
+    .rank-list-name { font-weight: 800; }
+    .rank-list-xp { color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .rank-uploads { margin: 18px 0 0; color: #64746a; font-size: 14px; }
+    .rank-track { height: 12px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: #e5ece5; }
+    .rank-progress { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f2bf57, #277451); transition: width .25s ease; }
+    .rank-next { margin: 9px 0 0; color: #64746a; font-size: 13px; }
+    @media (max-width: 600px) {
+      .page { padding-top: 18px; }
+      .topbar { align-items: flex-start; }
+      .topbar-actions { justify-content: flex-end; gap: 6px; }
+      .heading, .content { padding: 20px; }
+      .rank-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <nav class="topbar" aria-label="Navigasi rank pengurus">
+      <a class="brand" href="./admin.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 6v5.5c0 4.3 2.8 7.7 7.5 9.5 4.7-1.8 7.5-5.2 7.5-9.5V6L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span>IF26E <span class="subtitle">Portal Pengurus</span></span>
+      </a>
+      <div class="topbar-actions">
+        <a class="button" href="./admin.html">Kembali ke Dashboard</a>
+        <button class="button danger" id="logoutButton" type="button" hidden>Keluar</button>
+      </div>
+    </nav>
+
+    <section class="card" aria-labelledby="rankTitle">
+      <header class="heading">
+        <p class="eyebrow">Mini game kontribusi</p>
+        <h1 id="rankTitle">Rank pengurus</h1>
+        <p class="subtitle">Setiap tugas atau informasi yang diunggah memberi 10 XP permanen.</p>
+      </header>
+      <div class="content">
+        <p class="status" id="rankStatus" role="status" aria-live="polite">Memeriksa sesi admin…</p>
+        <a class="login-link" id="loginLink" href="./admin.html" hidden>Masuk melalui portal admin</a>
+        <div id="rankContent" hidden>
+          <div class="rank-stats">
+            <div class="rank-stat"><span>Rank saat ini</span><strong class="rank-label" id="rankBadge">—</strong></div>
+            <div class="rank-stat"><span>Total pengalaman</span><strong id="rankXp">— XP</strong></div>
+          </div>
+          <div class="rank-list-section">
+            <button class="button rank-list-toggle" id="toggleRanksButton" type="button"
+              aria-expanded="false" aria-controls="rankList">Lihat semua rank</button>
+            <ul class="rank-list" id="rankList" hidden></ul>
+          </div>
+          <p class="rank-uploads" id="rankUploads"></p>
+          <div class="rank-track">
+            <div class="rank-progress" id="rankProgress" role="progressbar"
+              aria-label="Progres menuju rank berikutnya" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+          </div>
+          <p class="rank-next" id="rankNext"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      "use strict";
+      var SUPABASE_URL = "https://dbkrodgnevwnokgremjz.supabase.co";
+      var SUPABASE_ANON_KEY = "sb_publishable_vAZ1GYe2T8LPns-nNPKrmQ_aveEpiM3";
+      var supabaseClient = window.supabase && window.supabase.createClient
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+      var elements = {
+        status: document.getElementById("rankStatus"),
+        loginLink: document.getElementById("loginLink"),
+        content: document.getElementById("rankContent"),
+        badge: document.getElementById("rankBadge"),
+        toggleRanks: document.getElementById("toggleRanksButton"),
+        list: document.getElementById("rankList"),
+        xp: document.getElementById("rankXp"),
+        uploads: document.getElementById("rankUploads"),
+        progress: document.getElementById("rankProgress"),
+        next: document.getElementById("rankNext"),
+        logout: document.getElementById("logoutButton")
+      };
+
+      elements.toggleRanks.addEventListener("click", function () {
+        var expanded = elements.toggleRanks.getAttribute("aria-expanded") === "true";
+        elements.toggleRanks.setAttribute("aria-expanded", String(!expanded));
+        elements.list.hidden = expanded;
+        elements.toggleRanks.textContent = expanded ? "Lihat semua rank" : "Sembunyikan rank";
+      });
+
+      function setStatus(message, isError) {
+        elements.status.textContent = message;
+        elements.status.className = "status" + (isError ? " error" : "");
+      }
+
+      function renderRank(contribution) {
+        var ranks = [
+          { name: "Pemula", xp: 0 },
+          { name: "Informan", xp: 50 },
+          { name: "Kontributor", xp: 150 },
+          { name: "Penggerak", xp: 300 },
+          { name: "Andalan", xp: 500 },
+          { name: "Terpercaya", xp: 750 }
+        ];
+        var taskUploads = contribution ? contribution.task_uploads : 0;
+        var infoUploads = contribution ? contribution.announcement_uploads : 0;
+        var bonusXp = contribution ? contribution.bonus_xp : 0;
+        if (typeof taskUploads !== "number" || typeof infoUploads !== "number" || typeof bonusXp !== "number") {
+          throw new Error("Contribution totals were unavailable.");
+        }
+        var totalXp = (taskUploads + infoUploads) * 10 + bonusXp;
+        var currentRankIndex = 0;
+        for (var i = 1; i < ranks.length; i += 1) {
+          if (totalXp < ranks[i].xp) break;
+          currentRankIndex = i;
+        }
+        var currentRank = ranks[currentRankIndex];
+        var nextRank = ranks[currentRankIndex + 1];
+        elements.badge.textContent = currentRank.name;
+        elements.badge.setAttribute("data-rank", currentRank.name);
+        elements.list.replaceChildren();
+        ranks.forEach(function (rank) {
+          var item = document.createElement("li");
+          var name = document.createElement("strong");
+          name.className = "rank-label rank-list-name";
+          name.textContent = rank.name;
+          name.setAttribute("data-rank", rank.name);
+          var threshold = document.createElement("span");
+          threshold.className = "rank-list-xp";
+          threshold.textContent = rank.xp + " XP";
+          item.appendChild(name);
+          item.appendChild(threshold);
+          elements.list.appendChild(item);
+        });
+        elements.xp.textContent = totalXp + " XP";
+        elements.uploads.textContent = taskUploads + " tugas · " + infoUploads + " informasi" +
+          (bonusXp > 0 ? " · bonus " + bonusXp + " XP" : "");
+        if (nextRank) {
+          var xpInRank = totalXp - currentRank.xp;
+          var xpToNextRank = nextRank.xp - currentRank.xp;
+          var progress = Math.round((xpInRank / xpToNextRank) * 100);
+          elements.progress.style.width = progress + "%";
+          elements.progress.setAttribute("aria-valuenow", String(progress));
+          elements.progress.setAttribute("aria-valuetext", xpInRank + " dari " + xpToNextRank + " XP menuju rank " + nextRank.name);
+          elements.next.textContent = xpInRank + "/" + xpToNextRank + " XP menuju rank " + nextRank.name + ".";
+        } else {
+          elements.progress.style.width = "100%";
+          elements.progress.setAttribute("aria-valuenow", "100");
+          elements.progress.setAttribute("aria-valuetext", "Rank tertinggi tercapai.");
+          elements.next.textContent = "Rank tertinggi tercapai.";
+        }
+        elements.content.hidden = false;
+        setStatus("", false);
+      }
+
+      function loadRank(userId) {
+        return supabaseClient.from("if26e_admin_contributions")
+          .select("task_uploads, announcement_uploads, bonus_xp")
+          .eq("user_id", userId)
+          .maybeSingle()
+          .then(function (result) {
+            if (result.error) throw result.error;
+            renderRank(result.data);
+          });
+      }
+
+      function checkAdminAccess(session) {
+        if (!session) {
+          setStatus("Silakan masuk terlebih dahulu untuk melihat rank.", true);
+          elements.loginLink.hidden = false;
+          return Promise.resolve(false);
+        }
+        return supabaseClient.from("if26e_admins")
+          .select("user_id")
+          .eq("user_id", session.user.id)
+          .maybeSingle()
+          .then(function (result) {
+            if (result.error) throw result.error;
+            if (!result.data) {
+              setStatus("Akun ini tidak memiliki akses pengurus.", true);
+              elements.loginLink.hidden = false;
+              return false;
+            }
+            elements.logout.hidden = false;
+            return loadRank(session.user.id);
+          });
+      }
+
+      elements.logout.addEventListener("click", function () {
+        elements.logout.disabled = true;
+        supabaseClient.auth.signOut()
+          .then(function (result) {
+            if (result.error) throw result.error;
+            window.location.href = "./admin.html";
+          })
+          .catch(function (error) {
+            console.error("Logout admin gagal.", error);
+            setStatus("Tidak dapat keluar. Coba lagi.", true);
+            elements.logout.disabled = false;
+          });
+      });
+
+      if (!supabaseClient) {
+        setStatus("Rank tidak dapat dimuat. Periksa koneksi internet.", true);
+        return;
+      }
+
+      supabaseClient.auth.getSession()
+        .then(function (result) {
+          if (result.error) throw result.error;
+          return checkAdminAccess(result.data && result.data.session);
+        })
+        .catch(function (error) {
+          console.error("Rank admin gagal dimuat.", error);
+          setStatus("Rank tidak dapat dimuat. Silakan kembali ke dashboard dan coba lagi.", true);
+          elements.loginLink.hidden = false;
+        });
+    })();
+  </script>
+</body>
+</html>

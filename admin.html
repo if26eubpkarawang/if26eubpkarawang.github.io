@@ -59,6 +59,31 @@
     .account-chip strong, .account-chip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .account-chip strong { font-size: 19px; }
     .account-chip small { color: #e4f0e7; font-size: 14px; }
+    .account-chip .account-chip-rank { margin-top: 2px; font-size: 12px; font-weight: 750; }
+    .account-chip-rank[data-rank="Pemula"] { color: #dbeafe; }
+    .account-chip-rank[data-rank="Informan"] { color: #93c5fd; }
+    .account-chip-rank[data-rank="Kontributor"] { color: #d8b4fe; }
+    .account-chip-rank[data-rank="Penggerak"] { color: #5eead4; }
+    .account-chip-rank[data-rank="Andalan"] { animation: andalan-rank-color-cycle 6s linear infinite; }
+    .account-chip-rank[data-rank="Terpercaya"] { color: #f0abfc; text-shadow: 0 0 2px currentColor, 0 0 7px currentColor, 0 0 14px currentColor; animation: trusted-neon-cycle 5s ease-in-out infinite; }
+    @keyframes andalan-rank-color-cycle {
+      0%, 100% { color: #fde047; }
+      20% { color: #fb7185; }
+      40% { color: #c4b5fd; }
+      60% { color: #93c5fd; }
+      80% { color: #86efac; }
+    }
+    @keyframes trusted-neon-cycle {
+      0%, 100% { color: #f0abfc; }
+      20% { color: #67e8f9; }
+      40% { color: #fde047; }
+      60% { color: #86efac; }
+      80% { color: #fda4af; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .account-chip-rank[data-rank="Andalan"] { animation: none; color: #fde047; }
+      .account-chip-rank[data-rank="Terpercaya"] { animation: none; color: #f0abfc; }
+    }
     .portal-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; padding: 8px; border: 1px solid var(--line); border-radius: 15px; background: rgba(255,255,255,.88); box-shadow: 0 8px 22px rgba(34, 57, 43, .05); }
     .portal-tab { min-height: 44px; padding: 9px 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #637168; font-size: 13px; font-weight: 750; }
     .portal-tab:hover { background: #f2f7f2; color: var(--green-dark); }
@@ -150,6 +175,7 @@
       </a>
       <div class="topbar-actions">
         <a class="nav-link" id="activationLink" href="./activate.html">Aktivasi akun</a>
+        <a class="button" id="rankButton" href="./rank.html" hidden>Rank</a>
         <button class="button danger" id="logoutButton" type="button" hidden>Keluar</button>
       </div>
     </nav>
@@ -189,7 +215,7 @@
           <p class="subtitle">Kelola tugas dan informasi kelas dengan lebih mudah.</p>
         </div>
         <a class="account-chip" href="./profile.html" aria-label="Buka profil admin">
-          <span><strong id="profileSummaryName">Pengurus IF26E</strong><small id="profileSummaryUserId"></small></span>
+          <span><strong id="profileSummaryName">Pengurus IF26E</strong><small id="profileSummaryUserId"></small><small class="account-chip-rank" id="profileSummaryRank">Memuat rank…</small></span>
           <span class="avatar" id="profileAvatar" aria-hidden="true"><span id="profileAvatarInitials">IF</span><img id="profileAvatarImage" alt="" hidden></span>
         </a>
       </header>
@@ -383,6 +409,7 @@
         password: document.getElementById("password"),
         sessionStatus: document.getElementById("sessionStatus"),
         activationLink: document.getElementById("activationLink"),
+        rankButton: document.getElementById("rankButton"),
         logoutButton: document.getElementById("logoutButton"),
         adminPanel: document.getElementById("adminPanel"),
         portalTabs: document.getElementById("portalTabs"),
@@ -409,6 +436,7 @@
         profileAvatarImage: document.getElementById("profileAvatarImage"),
         profileSummaryName: document.getElementById("profileSummaryName"),
         profileSummaryUserId: document.getElementById("profileSummaryUserId"),
+        profileSummaryRank: document.getElementById("profileSummaryRank"),
         taskCount: document.getElementById("taskCount"),
         courseCount: document.getElementById("courseCount")
       };
@@ -599,6 +627,25 @@
         }
         elements.profileSummaryName.textContent = displayName;
         elements.profileSummaryUserId.textContent = "@" + userId;
+        elements.profileSummaryRank.textContent = "Memuat rank…";
+        elements.profileSummaryRank.removeAttribute("data-rank");
+        if (!supabaseClient) {
+          elements.profileSummaryRank.textContent = "Rank tidak tersedia.";
+          return;
+        }
+        supabaseClient.rpc("get_if26e_public_admin_rank", { p_user_id: user.id })
+          .then(function (result) {
+            if (result.error) throw result.error;
+            if (typeof result.data !== "string") throw new Error("Rank admin tidak tersedia.");
+            if (!currentUser || currentUser.id !== user.id) return;
+            elements.profileSummaryRank.textContent = result.data;
+            elements.profileSummaryRank.setAttribute("data-rank", result.data);
+          })
+          .catch(function (error) {
+            console.error("Rank admin gagal dimuat.", error);
+            if (!currentUser || currentUser.id !== user.id) return;
+            elements.profileSummaryRank.textContent = "Rank tidak tersedia.";
+          });
       }
 
       function showAdminView(viewName) {
@@ -638,6 +685,7 @@
         elements.adminPanel.hidden = !enabled;
         elements.loginForm.hidden = enabled || elements.loginForm.hidden;
         elements.activationLink.hidden = enabled;
+        elements.rankButton.hidden = !enabled;
         elements.logoutButton.hidden = !enabled;
         elements.sessionStatus.textContent = "";
         elements.password.value = "";
