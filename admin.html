@@ -67,6 +67,9 @@
     .view-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
     .view-heading .member-capacity-count { color: var(--green-dark); font-weight: 750; }
     .member-search-field { width: min(100%, 380px); margin-top: 12px; }
+    .member-filter-controls { display: flex; flex-wrap: wrap; gap: 7px; }
+    .member-filter-button { min-height: 34px; padding: 6px 11px; }
+    .member-filter-button[aria-pressed="true"] { border-color: #cfe0d1; background: #e8f2eb; color: var(--green-dark); }
     .member-add-button { position: fixed; right: 24px; bottom: 24px; z-index: 30; min-height: 38px; padding: 7px 12px; border-radius: 999px; box-shadow: 0 8px 22px rgba(28, 93, 64, .24); font-size: 12px; }
     .member-dialog { width: min(520px, calc(100vw - 32px)); max-width: none; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); box-shadow: 0 24px 70px rgba(20, 38, 27, .25); }
     .member-dialog::backdrop { background: rgba(17, 30, 23, .48); backdrop-filter: blur(2px); }
@@ -296,13 +299,14 @@
             <label class="field member-search-field">Cari nama anggota
               <input id="classMemberSearch" type="search" placeholder="Ketik nama mahasiswa..." autocomplete="off">
             </label>
-            <label class="field member-search-field">Filter status anggota
-              <select id="classMemberFilter">
-                <option value="all">Semua anggota</option>
-                <option value="incoming">Lintas masuk</option>
-                <option value="outgoing">Lintas keluar</option>
-              </select>
-            </label>
+            <div class="field member-search-field">
+              <span>Filter status anggota</span>
+              <div class="member-filter-controls" id="classMemberFilterButtons" role="group" aria-label="Filter status anggota">
+                <button class="button member-filter-button" type="button" data-member-filter="all" aria-pressed="true">Semua</button>
+                <button class="button member-filter-button" type="button" data-member-filter="incoming" aria-pressed="false">Lintas masuk</button>
+                <button class="button member-filter-button" type="button" data-member-filter="outgoing" aria-pressed="false">Lintas keluar</button>
+              </div>
+            </div>
           </div>
         </header>
         <button class="button primary member-add-button" id="classMemberAddButton" type="button" aria-label="Tambah mahasiswa lintas ke kelas E" aria-haspopup="dialog" aria-controls="classMemberDialog" disabled>+ Lintas</button>
@@ -352,6 +356,7 @@
       var announcementsCache = [];
       var classMembersCache = [];
       var CLASS_MEMBER_CAPACITY = 40;
+      var selectedMemberFilter = "all";
       var scheduleCourses = {
         algoritmaPraktik: { name: "Algoritma (Praktik)" },
         algoritmaTeori: { name: "Algoritma (Teori)" },
@@ -387,7 +392,7 @@
         classMemberAddButton: document.getElementById("classMemberAddButton"),
         classMemberCapacityCount: document.getElementById("classMemberCapacityCount"),
         classMemberSearch: document.getElementById("classMemberSearch"),
-        classMemberFilter: document.getElementById("classMemberFilter"),
+        classMemberFilterButtons: document.getElementById("classMemberFilterButtons"),
         classMemberDialog: document.getElementById("classMemberDialog"),
         classMemberForm: document.getElementById("classMemberForm"),
         classMemberName: document.getElementById("classMemberName"),
@@ -798,12 +803,11 @@
           return;
         }
         var searchQuery = elements.classMemberSearch.value.trim().toLowerCase();
-        var memberFilter = elements.classMemberFilter.value;
         var visibleMembers = classMembersCache.filter(function (member) {
           var matchesSearch = String(member.member_name || "").toLowerCase().indexOf(searchQuery) !== -1;
-          var matchesFilter = memberFilter === "incoming"
+          var matchesFilter = selectedMemberFilter === "incoming"
             ? member.is_cross_enrolled === true
-            : memberFilter === "outgoing"
+            : selectedMemberFilter === "outgoing"
               ? member.is_cross_out === true
               : true;
           return matchesSearch && matchesFilter;
@@ -1204,7 +1208,15 @@
       });
 
       elements.classMemberSearch.addEventListener("input", renderClassMembers);
-      elements.classMemberFilter.addEventListener("change", renderClassMembers);
+      elements.classMemberFilterButtons.addEventListener("click", function (event) {
+        var filterButton = event.target.closest("[data-member-filter]");
+        if (!filterButton) return;
+        selectedMemberFilter = filterButton.getAttribute("data-member-filter");
+        elements.classMemberFilterButtons.querySelectorAll("[data-member-filter]").forEach(function (button) {
+          button.setAttribute("aria-pressed", String(button === filterButton));
+        });
+        renderClassMembers();
+      });
 
       elements.classMemberAddButton.addEventListener("click", function () {
         setStatus("classMemberFormStatus", "", false);
