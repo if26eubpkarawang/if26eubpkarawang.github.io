@@ -157,7 +157,9 @@
     }
     .home-announcement-board > * { position: relative; z-index: 1; }
     .home-announcement-heading { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 5px 0 14px; text-align: center; }
-    .home-announcement-heading h2 { display: flex; align-items: center; justify-content: center; gap: 11px; font-size: 22px; }
+    .home-announcement-heading > div { max-width: 100%; min-width: 0; }
+    .home-announcement-heading h2 { display: flex; align-items: center; justify-content: center; gap: 11px; max-width: 100%; min-width: 0; font-size: 22px; }
+    .home-announcement-board-title { min-width: 0; overflow-wrap: anywhere; }
     .home-announcement-icon {
       width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center;
       border: 1px solid #e7dfc2; border-radius: 14px; color: var(--green-dark);
@@ -473,7 +475,7 @@
                 <span class="home-announcement-icon" aria-hidden="true">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4.5 10v4h3l9 4V6l-9 4h-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8 14 1.5 5h3l-2.2-4.3M19 9a4 4 0 0 1 0 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </span>
-                <span>TUGAS</span>
+                <span class="home-announcement-board-title" id="homeTasksBoardTitle">TUGAS</span>
               </h2>
             </div>
           </div>
@@ -486,7 +488,7 @@
         <section class="home-announcement-board" aria-labelledby="homeNoticeTitle">
           <div class="home-announcement-heading">
             <div>
-              <h2 id="homeNoticeTitle">PENGUMUMAN</h2>
+              <h2 id="homeNoticeTitle"><span class="home-announcement-board-title" id="homeNoticeBoardTitle">PENGUMUMAN</span></h2>
             </div>
           </div>
           <p class="assignment-status" id="homeNoticeStatus" role="status" aria-live="polite">Memuat informasi…</p>
@@ -1176,6 +1178,27 @@
           });
       }
 
+      function loadBoardTitles() {
+        if (!supabaseClient) return;
+        supabaseClient.from("if26e_board_settings")
+          .select("board_key, title")
+          .then(function (result) {
+            if (result.error) throw result.error;
+            (result.data || []).forEach(function (board) {
+              var title = String(board.title || "").trim();
+              if (!title) return;
+              if (board.board_key === "tasks") {
+                document.getElementById("homeTasksBoardTitle").textContent = title;
+              } else if (board.board_key === "announcements") {
+                document.getElementById("homeNoticeBoardTitle").textContent = title;
+              }
+            });
+          })
+          .catch(function (error) {
+            console.error("Nama papan gagal dimuat.", error);
+          });
+      }
+
       function openAssignments() {
         activeCategory = "";
         activeClassGroup = "";
@@ -1266,10 +1289,12 @@
       }
       loadUploaderContacts();
       loadUploaderProfiles();
+      loadBoardTitles();
       loadHomeAnnouncements();
       loadPublicAnnouncements();
       window.setInterval(function () {
         if (!document.getElementById("homeView").hidden) {
+          loadBoardTitles();
           loadHomeAnnouncements();
           loadPublicAnnouncements();
         }
